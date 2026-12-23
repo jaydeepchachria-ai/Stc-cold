@@ -2738,6 +2738,31 @@ const gate=async()=>{ap.hidden=true;sub.textContent="Khul raha hai…";adb=await
  may=rights(acc);paint();const go=may.length===1?may[0]:names[h]&&!asked&&may.includes(h)?h:"";if(go)run(go);else if(may.includes("production"))liveTile(adb);
  ref.onSnapshot(s=>{const n=s.exists?s.data():null,r=rights(n);if(r.join()!==may.join()){try{localStorage.setItem(LK,JSON.stringify(n))}catch{}location.reload()}},()=>{})};
 gate();
+/* Notification: login ke hisaab se (jise jo app diya, usi ki khabar). App khula/peeche chal raha ho tab aate hain */
+(()=>{const NK="stc-ntf",ok=()=>"Notification"in window&&Notification.permission==="granted"&&(()=>{try{return localStorage.getItem(NK)!=="off"}catch{return true}})();
+ const show=async(t,b,h,tag)=>{if(!ok())return;try{const r=navigator.serviceWorker&&await Promise.race([navigator.serviceWorker.ready,new Promise(f=>setTimeout(f,1500))]);if(r)return r.showNotification(t,{body:b,tag,data:{h},icon:"",badge:""})}catch(e){}try{new Notification(t,{body:b,tag})}catch(e){}};
+ const once=k=>{try{if(localStorage.getItem("nt:"+k))return false;localStorage.setItem("nt:"+k,"1")}catch{}return true};
+ const tn=q=>{const x=Number(q)||0;return x>=10?(Math.round(x/10*100)/100)+" ton":x+" qtl"},nm=d=>[d.item,d.quality].filter(Boolean).join(", "),hrs=ms=>{const h=Math.floor(ms/36e5),m=Math.round(ms%36e5/6e4);return h?(h+" ghante"+(m?" "+m+" min":"")):m+" min"};
+ const W={},started={};
+ const watch=(c,f)=>{try{adb.collection(c).onSnapshot(s=>{const now={};s.docs.forEach(d=>now[d.id]={...d.data(),id:d.id});const old=W[c];W[c]=now;if(!old)return;for(const id in now){const n=now[id],o=old[id];if(s.docs.find(d=>d.id===id)?.metadata?.hasPendingWrites)continue;try{f(n,o)}catch(e){}}},()=>{})}catch(e){}};
+ const go=()=>{if(started.x||!may)return;started.x=1;const has=k=>may.includes(k);
+  if(has("sauda")){
+   watch("ss_samples",(n,o)=>{const g=n.vehicle||"Gaadi";if(!o)show("Nayi gaadi aayi",`${g} · ${n.item||""} · Decision pending`,"#sauda","s"+n.id);else{if(o.status==="pending"&&n.status&&n.status!=="pending")show("Gaadi ka faisla",`${g}: ${n.status==="pass"?"Pass":n.status==="cut"?"Claim":"Reject"}`,"#sauda","f"+n.id);if(!o.fnet&&n.fnet)show("Gaadi ka kanta ho gaya",`${g}: ${Math.round(n.fnet)} kg`,"#sauda","k"+n.id)}});
+   watch("ss_deals",(n,o)=>{if(!o)show("Sauda pakka",`${n.party||"Party baaki"} · ${tn(n.qtl)}${n.rate?" @ ₹"+n.rate:""}`,"#sauda","d"+n.id)});
+   watch("ss_loadings",(n,o)=>{if(!o&&n.kp)show("Maal nikla, kanta baaki",`${n.bags||""} katte · ${n.src||""}`,"#sauda","l"+n.id);else if(o&&o.kp&&!n.kp)show("Loading ka kanta ho gaya",`${n.vehicle||""} · ${tn(n.qtl)}`,"#sauda","lk"+n.id)})}
+  if(has("production")){
+   watch("pr_runs",(n,o)=>{if(!o)show("Naya maal chalu",`${n.machine}: ${nm(n)}`,"#production","r"+n.id);else if(o.st!==n.st){if(n.st==="done")show("Maal pura hua",`${n.machine}: ${nm(n)}`,"#production","rd"+n.id);else if(n.st==="stop")show("Machine ruki",`${n.machine}: ${nm(n)}`,"#production","rs"+n.id);else if(n.st==="run"&&o.st==="stop")show("Machine chalu ho gayi",`${n.machine}: ${nm(n)}`,"#production","rr"+n.id)}});
+   watch("pr_moves",(n,o)=>{if(!o&&n.t==="off"&&n.a<=Date.now()+6e4&&!n.b)show("Plant band hua",`${n.machine}${n.why?": "+n.why:""}`,"#production","o"+n.id)});
+   /* har ghante: machine/plant band hai to kitni der ho gayi; aur maal ka time poora */
+   const hr=()=>{const N=Date.now(),R=Object.values(W.pr_runs||{}),M=Object.values(W.pr_moves||{});
+    R.filter(r=>r.st==="stop").forEach(r=>{const s=(r.stops||[]).filter(x=>!x.b).pop();const a=s?.a;if(!a)return;const h=Math.floor((N-a)/36e5);if(h>=1&&once("st"+r.id+a+":"+h))show(`${r.machine} ruki hui hai`,`${hrs(N-a)} ho gaye · ${nm(r)}`,"#production","sh"+r.id)});
+    M.filter(m=>m.t==="off"&&m.a<=N&&(!m.b||m.b>N)).forEach(m=>{const h=Math.floor((N-m.a)/36e5);if(h>=1&&once("of"+m.id+":"+h))show(`${m.machine} band hai`,`${hrs(N-m.a)} ho gaye${m.why?" · "+m.why:""}`,"#production","oh"+m.id)});
+    R.filter(r=>(r.st==="run")&&Number(r.hrs)>0&&r.start+Number(r.hrs)*36e5<N).forEach(r=>{if(once("tp"+r.id+":"+r.hrs))show("Maal ka time poora",`${r.machine}: ${nm(r)} · "Maal pura hua" ya naya time dekhein`,"#production","tp"+r.id)})};setTimeout(hr,4000);setInterval(hr,60000)}
+  if(has("warehouse"))watch("wh_moves",(n,o)=>{if(!o)show(n.t==="out"?"Warehouse se maal nikla":"Warehouse mein maal aaya",`${n.bags||""} bag · ${[n.item,n.quality].filter(Boolean).join(", ")}${n.truck?" · "+n.truck:""}`,"#warehouse","w"+n.id)});
+  if(has("cold")){watch("lots",(n,o)=>{if(!o)show("Cold: nayi aavak",`Lot ${n.lotNo||""} · ${n.bags||""} bag · ${n.item||""}`,"#cold","c"+n.id)});watch("nikasi",(n,o)=>{if(!o)show("Cold: jawak",`${n.bags||""} bag${n.lotNo?" · Lot "+n.lotNo:""}`,"#cold","n"+n.id)})}};
+ const btn=()=>{if(!("Notification"in window)||!foot)return;let b=foot.querySelector("[data-ntf]");if(!b){b=document.createElement("button");b.type="button";b.className="pk";b.dataset.ntf="";foot.prepend(b)}b.textContent=ok()?"🔔 Notification chalu hain (band karne ke liye dabayein)":Notification.permission==="denied"?"🔕 Notification phone settings mein band hain":"🔔 Notification chalu karein"};
+ document.addEventListener("click",async e=>{const b=e.target.closest("[data-ntf]");if(!b)return;if(ok()){try{localStorage.setItem(NK,"off")}catch{}return btn()}try{localStorage.setItem(NK,"on")}catch{}if(Notification.permission!=="granted")await Notification.requestPermission();btn();if(ok()){go();show("Notification chalu ho gaye","Aapke login ke apps ki khabar yahan aayegi","","t0")}});
+ const wait=setInterval(()=>{if(may&&adb){clearInterval(wait);new MutationObserver(()=>{if(!foot.querySelector("[data-ntf]")&&!ap.hidden)btn()}).observe(foot,{childList:true});btn();if(ok())go()}},500)})();
 }
 </script>
 </body>
